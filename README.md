@@ -4,6 +4,37 @@ Circle anything on a web page and get it done. Hold Alt, point, box or loop arou
 
 This monorepo holds everything: the Chrome extension, the API (a Cloudflare Worker), the circleme.ai website and the tests.
 
+## Comparing models (benchmark)
+
+```bash
+ANTHROPIC_API_KEY=… pnpm bench          # Haiku 5.5 vs Sonnet 5.5, every task 3 times
+BENCH_MODELS=claude-haiku-5-5,claude-sonnet-5-5 BENCH_REPEAT=5 ANTHROPIC_API_KEY=… pnpm bench
+```
+
+Runs the baseline task set (`apps/api/evals/cases.ts`) through the real server code on each model, one task at a time, and writes `RESULTS.md`: success rate, valid-JSON rate (first try and after the one retry), latency and cost. Raw rows go to `apps/api/evals/results/`. Without a key it runs on the stand-in model and writes `evals/results/RESULTS-stand-in.md` instead, so it never overwrites real results.
+
+### Results (run on 2026-12-19)
+
+30 tasks × 3 runs per model, 90 runs each, through `runAction` with streaming on. Total cost of the run: $0.23.
+
+| Model | Runs | Success | Valid JSON, first try | Valid JSON, after retry | Median latency | p90 latency | Median first token | Cost per task | Total cost |
+|---|---|---|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | 90 | 92% (83/90) | 100% (27/27) | 100% (27/27) | 1.06 s | 1.45 s | 0.74 s | $0.00011 | $0.00993 |
+| claude-sonnet-5-5 | 90 | 97% (87/90) | 100% (27/27) | 100% (27/27) | 1.29 s | 2.32 s | 0.86 s | $0.00242 | $0.218 |
+
+Success by task type:
+
+| Task type | claude-haiku-5-5 | claude-sonnet-5-5 |
+|---|---|---|
+| summarize | 100% (12/12) | 100% (12/12) |
+| explain | 92% (11/12) | 100% (12/12) |
+| ask | 79% (19/24) | 88% (21/24) |
+| draft-reply | 100% (15/15) | 100% (15/15) |
+| add-to-calendar | 92% (11/12) | 100% (12/12) |
+| copy-table | 100% (15/15) | 100% (15/15) |
+
+Both models return schema-valid JSON every time, with and without the retry. Haiku is the main model: about 22 times cheaper and faster, at 92% success; Sonnet holds the edge on questions and explanations, which is where the gateway routes to it (long pages, charts and follow-ups). Every failed run and its reason is listed in [RESULTS.md](RESULTS.md).
+
 ## Build status by phase
 
 | Phase | What it delivers | Status |
@@ -132,37 +163,6 @@ Store images are in `store/` (see `store/README.md`); the listing text is in the
 - The background (`src/background/ai.ts`) streams answers from `POST /ai/run`. The API (`apps/api/src/ai/`) picks the fast or strong model, wraps page text as untrusted data, validates JSON answers, and enforces Circle's calm voice.
 - Only visible text is sent (`src/context/visible.ts`), so hidden "instructions" planted in a page never reach the model.
 - Draft a reply never sends: it copies the draft for you to paste. Add to calendar downloads a standard .ics file. Phase 4 adds direct Gmail, Outlook and Google Calendar.
-
-## Comparing models (benchmark)
-
-```bash
-ANTHROPIC_API_KEY=… pnpm bench          # Haiku 5.5 vs Sonnet 5.5, every task 3 times
-BENCH_MODELS=claude-haiku-5-5,claude-sonnet-5-5 BENCH_REPEAT=5 ANTHROPIC_API_KEY=… pnpm bench
-```
-
-Runs the baseline task set (`apps/api/evals/cases.ts`) through the real server code on each model, one task at a time, and writes `RESULTS.md`: success rate, valid-JSON rate (first try and after the one retry), latency and cost. Raw rows go to `apps/api/evals/results/`. Without a key it runs on the stand-in model and writes `evals/results/RESULTS-stand-in.md` instead, so it never overwrites real results.
-
-### Results (run on 2026-12-19)
-
-30 tasks × 3 runs per model, 90 runs each, through `runAction` with streaming on. Total cost of the run: $0.23.
-
-| Model | Runs | Success | Valid JSON, first try | Valid JSON, after retry | Median latency | p90 latency | Median first token | Cost per task | Total cost |
-|---|---|---|---|---|---|---|---|---|---|
-| claude-haiku-5-5 | 90 | 92% (83/90) | 100% (27/27) | 100% (27/27) | 1.06 s | 1.45 s | 0.74 s | $0.00011 | $0.00993 |
-| claude-sonnet-5-5 | 90 | 97% (87/90) | 100% (27/27) | 100% (27/27) | 1.29 s | 2.32 s | 0.86 s | $0.00242 | $0.218 |
-
-Success by task type:
-
-| Task type | claude-haiku-5-5 | claude-sonnet-5-5 |
-|---|---|---|
-| summarize | 100% (12/12) | 100% (12/12) |
-| explain | 92% (11/12) | 100% (12/12) |
-| ask | 79% (19/24) | 88% (21/24) |
-| draft-reply | 100% (15/15) | 100% (15/15) |
-| add-to-calendar | 92% (11/12) | 100% (12/12) |
-| copy-table | 100% (15/15) | 100% (15/15) |
-
-Both models return schema-valid JSON every time, with and without the retry. Haiku is the main model: about 22 times cheaper and faster, at 92% success; Sonnet holds the edge on questions and explanations, which is where the gateway routes to it (long pages, charts and follow-ups). Every failed run and its reason is listed in [RESULTS.md](RESULTS.md).
 
 ## How web search works
 
