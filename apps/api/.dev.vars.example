@@ -1,0 +1,19 @@
+# Copy to .dev.vars (never committed) for `pnpm dev:api`.
+# Without a key, Circle answers with the stand-in model.
+ANTHROPIC_API_KEY=
+
+# Developer sign-in (just an email) for local testing. Never set in production.
+AUTH_DEV=1
+
+# Testing real answers through another Anthropic-compatible endpoint (local only; ignored
+# unless AUTH_DEV=1). For OpenCode Go, put your OpenCode key in ANTHROPIC_API_KEY above and:
+# AI_BASE_URL=https://opencode.ai/inference/go/anthropic
+# AI_MODEL_FAST=<the id of Claude Haiku 5.5 in OpenCode's model list>
+# AI_MODEL_STRONG=<the id of a stronger model in the same list>
+
+# Trying Pro checkout locally with Dodo's test mode (no real money). Leave these out to run Free only.
+# BILLING_PROVIDER=dodo
+# DODO_ENVIRONMENT=test_mode
+# DODO_API_KEY=<test-mode API key from Dodo: Developer > API Keys>
+# DODO_PRODUCT_ID=<the test-mode Circle Pro product id, pdt_…>
+# BILLING_WEBHOOK_SECRET=<the test-mode webhook secret, whsec_…>

@@ -1,0 +1,28 @@
+{
+  "name": "circle",
+  "private": true,
+  "version": "0.9.0",
+  "description": "Circle: circle anything on the web and get it done. Chrome extension, API and website.",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:ext": "pnpm --filter @circle/extension dev",
+    "dev:api": "pnpm --filter @circle/api dev",
+    "build": "pnpm -r build",
+    "build:ext": "pnpm --filter @circle/extension build",
+    "zip:ext": "pnpm --filter @circle/extension zip",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "e2e": "WXT_API_URL=http://localhost:8787 WXT_AUTH_DEV=1 pnpm build:ext && pnpm --filter @circle/e2e e2e",
+    "eval": "pnpm --filter @circle/api eval",
+    "budgets": "node scripts/budgets.mjs",
+    "preflight": "node scripts/preflight.mjs"
+  },
+  "pnpm": {
+    "overrides": {
+      "@vitejs/plugin-react": "^5.1.0"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+name: Release
+
+# Push a tag like v0.9.1 to build the store zip with production settings, check it, and attach it to a GitHub release.
+# Production values live in the repository's GitHub settings:
+#   Variables: API_URL, GOOGLE_CLIENT_ID, MICROSOFT_CLIENT_ID, POSTHOG_HOST (optional)
+#   Secrets:   POSTHOG_KEY
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Version matches the tag
+        run: |
+          v=$(node -p "require('./apps/extension/package.json').version")
+          test "v$v" = "$GITHUB_REF_NAME" || (echo "Tag $GITHUB_REF_NAME but extension version $v" && exit 1)
+      - name: Store build
+        run: pnpm zip:ext
+        env:
+          WXT_API_URL: ${{ vars.API_URL }}
+          WXT_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          WXT_MICROSOFT_CLIENT_ID: ${{ vars.MICROSOFT_CLIENT_ID }}
+          WXT_POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
+          WXT_POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+      - name: Release check
+        run: pnpm preflight
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: apps/extension/.output/*.zip
+          generate_release_notes: true

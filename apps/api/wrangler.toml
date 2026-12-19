@@ -1,0 +1,27 @@
+name = "circle-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-20"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Origins allowed to call the API from a browser page (the website).
+# The extension calls from chrome-extension://<id>, added once the store ID exists.
+ALLOWED_ORIGINS = "https://circleme.ai,https://www.circleme.ai,http://localhost:5173"
+
+[triggers]
+# Daily at 03:17 UTC: delete Free-plan history older than 30 days.
+crons = ["17 3 * * *"]
+
+# Optional settings (add under [vars] or as secrets):
+#   GOOGLE_CLIENT_ID, MICROSOFT_CLIENT_ID   OAuth client ids for sign-in
+#   BILLING_PROVIDER                        "dodo" (leave unset to run Free only)
+#   DODO_PRODUCT_ID                         the Circle Pro product ("pdt_…")
+#   DODO_ENVIRONMENT                        "test_mode" or "live_mode" (default)
+#   CHECKOUT_RETURN_URL                     defaults to https://circleme.ai/pro?paid=1
+
+# Secrets (set with `wrangler secret put NAME`, never committed):
+#   DATABASE_URL       Neon Postgres connection string
+#   ANTHROPIC_API_KEY  Claude API key (phase 2)
+#   SESSION_SECRET     signs sign-in tokens; 32+ random characters (phase 3)
+#   BILLING_WEBHOOK_SECRET  Dodo webhook signing secret ("whsec_…")
+#   DODO_API_KEY            Dodo API key

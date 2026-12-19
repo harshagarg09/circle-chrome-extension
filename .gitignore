@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.output/
+.wxt/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+.DS_Store
+playwright-report/
+test-results/
+apps/api/evals/results/
+
+# Intermediate composites from tests/store/screenshots.spec.ts
+store/.page.png
+store/.panel.png
+

@@ -1,0 +1,12 @@
+{
+  "name": "@circle/web",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "build": "node build.mjs",
+    "typecheck": "node --check app.js",
+    "test": "node --test test/site.test.mjs"
+  }
+}

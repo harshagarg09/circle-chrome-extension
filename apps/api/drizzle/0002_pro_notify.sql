@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "pro_notify_at" timestamp with time zone;

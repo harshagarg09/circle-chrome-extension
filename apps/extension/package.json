@@ -1,0 +1,36 @@
+{
+  "name": "@circle/extension",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "icons": "python3 scripts/make_icons.py",
+    "typecheck": "wxt prepare && tsc --noEmit -p .",
+    "test": "vitest run",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "@circle/shared": "workspace:*",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource/fraunces": "^5.3.1",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^1.1.7",
+    "minisearch": "^7.2.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.300",
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3",
+    "@wxt-dev/module-react": "^1.2.2",
+    "fake-indexeddb": "^6.2.9",
+    "happy-dom": "^16.7.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5",
+    "wxt": "^0.21.5"
+  }
+}

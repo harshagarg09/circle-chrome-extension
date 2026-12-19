@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: AI evals (structure, voice and safety; quality too when the key secret is set)
+        run: pnpm eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - run: pnpm build
+      - name: End-to-end tests (real extension in Chromium, local API with the stand-in model)
+        run: |
+          WXT_API_URL=http://localhost:8787 WXT_AUTH_DEV=1 pnpm build:ext
+          pnpm --filter @circle/e2e exec playwright install --with-deps chromium
+          pnpm --filter @circle/e2e e2e
+      - name: Speed and size budgets
+        run: pnpm budgets
+      - name: Package the extension
+        run: pnpm zip:ext
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circle-extension
+          path: apps/extension/.output/*.zip

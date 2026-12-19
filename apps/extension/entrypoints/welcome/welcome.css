@@ -1,0 +1,173 @@
+body {
+  background: linear-gradient(180deg, var(--c-mist) 0%, #fff 60%);
+  min-height: 100vh;
+}
+
+.welcome {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 56px 40px;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 56px;
+  align-items: start;
+}
+
+.intro h1 {
+  font-family: var(--font-display);
+  font-size: 46px;
+  line-height: 1.05;
+  margin: 22px 0 12px;
+}
+
+.lead {
+  font-size: 17px;
+  color: #3a4560;
+  margin: 0 0 28px;
+}
+
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.steps li {
+  display: flex;
+  gap: 14px;
+}
+
+.steps strong {
+  font-size: 15px;
+}
+
+.steps p {
+  margin: 2px 0 0;
+  color: var(--c-quiet);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.num {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--c-mist);
+  color: var(--c-deep);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--c-line);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 16px 40px rgba(14, 26, 58, 0.12);
+}
+
+.card h2 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+
+.muted {
+  color: var(--c-quiet);
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.promises {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* The orb watches the pointer (FollowingOrb sets --look-x/--look-y in drawing units). */
+.following-orb svg {
+  transform: translate(calc(var(--look-x, 0) * 0.25px), calc(var(--look-y, 0) * 0.25px));
+}
+.following-orb .orb-face {
+  transform: translate(calc(var(--look-x, 0) * 1px), calc(var(--look-y, 0) * 1px));
+}
+.following-orb .orb-shine {
+  transform: translate(calc(var(--look-x, 0) * -0.35px), calc(var(--look-y, 0) * -0.35px));
+}
+.following-orb.blinks .orb-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orb-blink 4.6s infinite;
+}
+@keyframes orb-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  96.5% {
+    transform: scaleY(0.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .following-orb .orb-eyes {
+    animation: none;
+  }
+}
+
+.bounce {
+  animation: bounce 2.8s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+@keyframes bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  70% {
+    transform: translateY(-10px) scale(0.97, 1.03);
+  }
+  82% {
+    transform: translateY(0) scale(1.06, 0.94);
+  }
+}
+
+@media (max-width: 860px) {
+  .welcome {
+    grid-template-columns: 1fr;
+  }
+}
+
+.opt { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: #f6f8fc; margin-top: 10px; }
+.opt div { flex: 1; }
+.opt strong { font-size: 14px; }
+.opt p { margin: 2px 0 0; font-size: 12.5px; color: var(--c-quiet); line-height: 1.4; }
+.switch { width: 40px; height: 24px; border-radius: 12px; border: 0; background: #c9d1e0; position: relative; flex: none; padding: 0; }
+.switch span { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+.switch.on { background: var(--c-main); }
+.switch.on span { left: 19px; }
+.switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.buttons { display: flex; gap: 10px; margin-top: 16px; }
+.grow { flex: 1; }
+.beta-note {
+  margin: 18px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--c-mist);
+  color: var(--c-deep);
+  font-size: 13.5px;
+}
+.fine { font-size: 12.5px; color: var(--c-quiet); margin: 12px 0 0; }
+.fine a { color: var(--c-deep); }
+.try { border-radius: 16px; border: 1.5px dashed var(--c-main); background: #fff; padding: 22px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.kicker { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: var(--c-deep); text-transform: uppercase; }
+.try-text { margin: 0; font-family: var(--font-display); font-size: 20px; line-height: 1.45; color: #23272e; }

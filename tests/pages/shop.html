@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en" data-circle-test>
+<head><meta charset="utf-8"><title>Trail runners</title><style>body{font-family:system-ui,sans-serif;margin:0;color:#23272e;line-height:1.55} .grid{display:grid;grid-template-columns:repeat(3,240px);gap:20px;padding:30px} .product-card{border:1px solid #e5e5e5;border-radius:12px;padding:14px} .thumb{height:120px;background:#dfe7f2;border-radius:8px} .price{font-weight:700;font-size:18px;margin-top:6px}</style></head>
+<body>
+<h1 style="padding:20px 30px 0" data-expect="text">Trail running shoes</h1>
+<div class="grid">
+<div class="product-card" id="c1" data-expect="text"><div class="thumb"></div><div class="name">Summit Trail 4, waterproof</div><div class="rating">4.6 stars, 1,203 reviews</div></div>
+<div class="product-card"><div class="thumb"></div><div class="name">Ridge Runner</div><div class="price" id="pr2" data-expect="price"><span>$</span><span>129.99</span></div></div>
+<div class="product-card"><div class="thumb"></div><div class="name">Canyon Light</div><div class="price" id="pr3" data-expect="price">₹8,499</div></div>
+</div>
+</body>
+</html>

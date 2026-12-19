@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Circle: circle anything on the web</title>
+    <meta name="description" content="Hold Alt, circle anything on a web page, and Circle explains, summarizes, replies, schedules, copies or saves it." />
+    <meta name="circle-api" content="https://api.circleme.ai" />
+    <link rel="icon" href="./orb.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="/"><img src="./orb.svg" width="28" height="28" alt="" />Circle</a>
+      <span class="nav-links">
+        <a class="nav-link" href="/skills">Skills</a>
+        <a class="nav-link" href="#waitlist">Join the waitlist</a>
+      </span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <h1>Circle anything.</h1>
+          <p class="lead">Hold Alt, point at anything on a web page, and Circle gets it done: explain a chart, reply to an email, add a date to your calendar, or save it to your notes with a citation.</p>
+          <a class="btn btn-primary" href="#waitlist">Get early access</a>
+          <p class="small">Free for students during the beta. Chrome, Edge and Brave.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="page">
+            <div class="line w90"></div>
+            <div class="line w70"></div>
+            <div class="chart">
+              <div class="bar b1"></div>
+              <div class="bar b2"></div>
+              <div class="bar b3"></div>
+            </div>
+            <svg class="loop" viewBox="0 0 360 200"><path d="M330 40C356 90 330 182 180 184C46 186 18 152 22 104C26 52 88 22 190 20C280 18 320 22 340 50" fill="none" stroke="#4C8DFF" stroke-width="5" stroke-linecap="round" pathLength="100"/></svg>
+            <img class="rider" src="./orb.svg" width="34" height="34" alt="" />
+            <div class="card">
+              <div class="card-row primary">Explain this chart <span>1</span></div>
+              <div class="card-row">Copy as table <span>2</span></div>
+              <div class="card-row">Save to folder <span>3</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="how">
+        <h2>Three moves. No new app to learn.</h2>
+        <ol>
+          <li><strong>Hold Alt.</strong> Circle wakes up beside your cursor and shows what it can see.</li>
+          <li><strong>Point, box or circle.</strong> Click a paragraph, drag a box, or draw a loop around anything.</li>
+          <li><strong>Pick one of 3 ready actions.</strong> Press 1, 2 or 3. The result opens right where you are.</li>
+        </ol>
+      </section>
+
+      <section class="trust">
+        <h2>Built to be trusted</h2>
+        <ul>
+          <li>Circle reads a page only when you circle something on it.</li>
+          <li>It never sends an email or creates an event without your confirm.</li>
+          <li>It closes its eyes on banking, password and health sites.</li>
+          <li>Your data is never sold or used for ads. See and delete everything, anytime.</li>
+        </ul>
+      </section>
+
+      <section class="waitlist" id="waitlist">
+        <img src="./orb.svg" width="72" height="72" alt="" class="breathe" />
+        <h2>Join the waitlist</h2>
+        <p>We are letting in students first. Tell us what you study or do, and we'll invite you to the beta.</p>
+        <form id="waitlist-form" novalidate>
+          <label class="sr-only" for="email">Email</label>
+          <input id="email" name="email" type="email" placeholder="you@university.edu" autocomplete="email" required />
+          <label class="sr-only" for="role">What do you study or do?</label>
+          <input id="role" name="role" type="text" placeholder="What do you study or do?" maxlength="120" />
+          <button class="btn btn-primary" type="submit">Join</button>
+        </form>
+        <p id="waitlist-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>circleme.ai</span>
+      <a href="./privacy.html">Privacy</a>
+      <a href="./limited-use.html">Limited Use</a>
+      <a href="./terms.html">Terms</a>
+    </footer>
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>

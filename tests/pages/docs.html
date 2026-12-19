@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en" data-circle-test>
+<head><meta charset="utf-8"><title>Using the API</title><style>body{font-family:system-ui,sans-serif;margin:0;color:#23272e;line-height:1.55} main{max-width:760px;margin:30px auto} pre{background:#f5f7fa;padding:14px;border-radius:8px} blockquote{border-left:3px solid #ccc;margin:0;padding-left:14px;color:#555}</style></head>
+<body>
+<main><h1>Using the API</h1>
+<h2 id="h-install" data-expect="text">Install the client</h2>
+<pre id="code1" data-expect="code">npm install circle-client
+import { Circle } from "circle-client";
+const c = new Circle({ key: process.env.KEY });</pre>
+<ul id="steps"><li id="li1" data-expect="text">Create a key in your account settings and keep it secret.</li><li id="li2" data-expect="text">Call <code>c.explain(text)</code> with the text you want explained.</li><li>Read the answer from the stream.</li></ul>
+<blockquote id="q1" data-expect="text">Keys are shown once. If you lose one, revoke it and make a new one.</blockquote>
+<address id="addr" data-expect="address">Circle Labs, 221 Baker Street, London</address></main>
+</body>
+</html>

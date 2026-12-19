@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en" data-circle-test>
+<head><meta charset="utf-8"><title>Exam timetable</title><style>body{font-family:system-ui,sans-serif;margin:0;color:#23272e;line-height:1.55} .grid{display:grid;grid-template-columns:repeat(3,200px);margin:30px} .grid>div{padding:8px;border-bottom:1px solid #eee}</style></head>
+<body>
+<h1 style="margin:30px 30px 0" data-expect="text">Exam timetable</h1>
+<div class="grid" role="table" id="dt" data-expect="table">
+<div role="row" style="display:contents"><div role="columnheader">Exam</div><div role="columnheader">Date</div><div role="columnheader">Room</div></div>
+<div role="row" style="display:contents"><div role="cell">Cell Biology</div><div role="cell">May 4</div><div role="cell">Hall B</div></div>
+<div role="row" style="display:contents"><div role="cell">Statistics</div><div role="cell">May 6</div><div role="cell">Room 12</div></div>
+</div>
+</body>
+</html>
