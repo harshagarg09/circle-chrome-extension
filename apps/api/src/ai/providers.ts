@@ -2,8 +2,12 @@ import type { AiRunRequest, WebSource } from "@circle/shared/ai";
 import { readSse } from "@circle/shared/sse";
 
 export interface Usage {
+  /** All input tokens, cached or not. */
   inputTokens: number;
   outputTokens: number;
+  /** Of the input: read from the prompt cache, and written to it (they cost differently). */
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
   /** Why the model stopped ("end_turn", "max_tokens", "refusal"...), when the provider says. */
   stopReason?: string;
 }
@@ -127,6 +131,8 @@ export class AnthropicProvider implements Provider {
       if (data.type === "message_start") {
         const u = data.message?.usage ?? {};
         usage.inputTokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+        usage.cacheReadTokens = u.cache_read_input_tokens ?? 0;
+        usage.cacheWriteTokens = u.cache_creation_input_tokens ?? 0;
       } else if (data.type === "content_block_delta" && data.delta?.type === "text_delta") {
         onText(String(data.delta.text ?? ""));
       } else if (data.type === "content_block_start" && data.content_block?.type === "server_tool_use" && data.content_block?.name === "web_search") {

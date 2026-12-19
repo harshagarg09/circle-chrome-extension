@@ -18,7 +18,8 @@
     "e2e": "WXT_API_URL=http://localhost:8787 WXT_AUTH_DEV=1 pnpm build:ext && pnpm --filter @circle/e2e e2e",
     "eval": "pnpm --filter @circle/api eval",
     "budgets": "node scripts/budgets.mjs",
-    "preflight": "node scripts/preflight.mjs"
+    "preflight": "node scripts/preflight.mjs",
+    "bench": "pnpm --filter @circle/api bench"
   },
   "pnpm": {
     "overrides": {

@@ -133,6 +133,15 @@ Store images are in `store/` (see `store/README.md`); the listing text is in the
 - Only visible text is sent (`src/context/visible.ts`), so hidden "instructions" planted in a page never reach the model.
 - Draft a reply never sends: it copies the draft for you to paste. Add to calendar downloads a standard .ics file. Phase 4 adds direct Gmail, Outlook and Google Calendar.
 
+## Comparing models (benchmark)
+
+```bash
+ANTHROPIC_API_KEY=… pnpm bench          # Haiku 5.5 vs Sonnet 5.5, every task 3 times
+BENCH_MODELS=claude-haiku-5-5,claude-sonnet-5-5 BENCH_REPEAT=5 ANTHROPIC_API_KEY=… pnpm bench
+```
+
+Runs the baseline task set (`apps/api/evals/cases.ts`) through the real server code on each model, one task at a time, and writes `RESULTS.md`: success rate, valid-JSON rate (first try and after the one retry), latency and cost. Raw rows go to `apps/api/evals/results/`. Without a key it runs on the stand-in model and writes `evals/results/RESULTS-stand-in.md` instead, so it never overwrites real results.
+
 ## How web search works
 
 - Only for questions the user types (and their follow-ups), when "Search the web" is on in Settings (`webSearch`, on by default). The extension sends `web: true`; `canSearch` in `apps/api/src/ai/prompts.ts` decides, and skills never search.

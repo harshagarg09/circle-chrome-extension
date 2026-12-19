@@ -106,7 +106,7 @@ describe("AnthropicProvider", () => {
     let text = "";
     const usage = await p.stream({ model: "claude-haiku-5-5", system: "S", user: "U", maxTokens: 10, request: req() }, (t) => (text += t));
     expect(text).toBe("Hello there.");
-    expect(usage).toEqual({ inputTokens: 100, outputTokens: 3 });
+    expect(usage).toEqual({ inputTokens: 100, outputTokens: 3, cacheReadTokens: 90, cacheWriteTokens: 0 });
     expect(sent.system[0].cache_control).toEqual({ type: "ephemeral" });
     expect(sent.stream).toBe(true);
   });

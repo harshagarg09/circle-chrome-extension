@@ -1,7 +1,7 @@
 import { calendarEvent, jsonActions, MODELS, tableData, type AiRunRequest, type AiStreamEvent } from "@circle/shared/ai";
 import { isOnVoice } from "@circle/shared/brand";
 import { buildUserPrompt, canSearch, chooseModel, SYSTEM_PROMPT } from "./prompts";
-import { ProviderError, type Provider, type ToolEvent } from "./providers";
+import { ProviderError, type Provider, type ToolEvent, type Usage } from "./providers";
 
 /** Searches per answer: enough to check a fact from two angles, few enough to stay quick. */
 const MAX_SEARCHES = 3;
@@ -145,7 +145,7 @@ export async function runAction(
   emit: (e: AiStreamEvent) => void,
   signal?: AbortSignal,
   /** For evals: sees each attempt's raw model text, so failures can be diagnosed. */
-  debug?: { onAttempt?: (text: string, usage: { stopReason?: string }) => void },
+  debug?: { onAttempt?: (text: string, usage: Usage) => void },
 ): Promise<void> {
   const started = Date.now();
   const model = provider.name === "mock" ? "mock" : chooseModel(req, provider.models ?? MODELS);
