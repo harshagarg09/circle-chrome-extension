@@ -6,6 +6,7 @@ import { findTable, readTable, toCsv, toHtml, toMarkdown, toTsv, type Grid } fro
 import { visibleTextOf } from "../context/visible";
 import { actionCard, button, chips, dayStrip, feedbackRow, icon, previewTable, renderText, resultCard, saveCard, sharePanel, type ActionCardParts, type CardAction, type ResultCardParts, type SaveCardParts, type SaveFolder } from "../overlay/card";
 import { skillMatches, skillPipeline, type SkillOutput } from "@circle/shared/skill-match";
+import { agentLog, calculate, daysBetween, findOnPage, runAgent, ToolError, type AgentEvent, type AgentTurn, type StepReply } from "@circle/shared/agent";
 import type { PublicSkill } from "@circle/shared/skills";
 import { installedSkills } from "../library/skills-store";
 import { getSettings } from "../settings";
@@ -85,6 +86,8 @@ export class ActionSession {
   private pendingSkill: Skill | null = null;
   /** The skill behind the result being made, so table and event cards keep its name. */
   private activeSkill: RunningSkill | null = null;
+  /** The agent run on screen; a newer one (or closing the card) makes older ones stop updating. */
+  private agentRun: object | null = null;
   private card: ActionCardParts | null = null;
   private result: ResultCardParts | null = null;
   private saving: SaveCardParts | null = null;
@@ -184,12 +187,13 @@ export class ActionSession {
     this.saving = null;
     this.primary = null;
     this.ui.hideCard();
-    for (const k of ["actions", "more", "skill-question", "labels", "result-action", "result-status", "result-text", "copied", "ics", "calendar-link", "sources", "saved-id", "save-folders"]) this.mark(k, null);
+    for (const k of ["actions", "more", "skill-question", "labels", "result-action", "result-status", "result-text", "copied", "ics", "calendar-link", "sources", "agent-tools", "agent-steps", "agent-log", "saved-id", "save-folders"]) this.mark(k, null);
   }
 
   private cancel() {
     this.port?.disconnect();
     this.port = null;
+    this.agentRun = null;
   }
 
   private anchor(): Rect {
@@ -579,6 +583,12 @@ export class ActionSession {
       now: localNow(),
     };
 
+    // A question the user typed goes to the agent: it can use tools in a loop before answering.
+    if (action === "ask" && !skill && extra.question) {
+      const { web: _web, ...plain } = request;
+      return this.runAgentUi(r, sel, plain, web);
+    }
+
     let sources: WebSource[] = [];
 
     let text = "";
@@ -641,6 +651,152 @@ export class ActionSession {
       }
     });
     port.postMessage({ type: "run", request });
+  }
+
+  /**
+   * The agent, on screen: each step's words stream in, each tool call and its result appear
+   * as they happen, then the answer. Every step sends the whole conversation so far.
+   */
+  private async runAgentUi(r: ResultCardParts, sel: CircleSelection, request: AiRunRequest, webOn: boolean) {
+    const doc = this.opts.doc;
+    const chain = doc.createElement("ol");
+    chain.className = "chain";
+    chain.setAttribute("aria-label", "How Circle worked it out");
+    chain.hidden = true;
+    const answerBox = doc.createElement("div");
+    r.body.replaceChildren(chain, answerBox);
+    const events: AgentEvent[] = [];
+    const started = performance.now();
+    let live: HTMLElement | null = null;
+    let liveText = "";
+    const rows = new Map<string, HTMLElement>();
+    const item = (cls: string) => {
+      const li = doc.createElement("li");
+      li.className = cls;
+      chain.append(li);
+      chain.hidden = false;
+      return li;
+    };
+    const onEvent = (e: AgentEvent) => {
+      events.push(e);
+      if (e.type === "step") {
+        live = null;
+        liveText = "";
+      } else if (e.type === "tool_call") {
+        const li = item("tool");
+        const name = doc.createElement("code");
+        name.textContent = e.name;
+        const args = doc.createElement("span");
+        args.className = "args";
+        args.textContent = ` ${Object.entries(e.input).map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ")}`;
+        li.append(name, args);
+        rows.set(e.id, li);
+        this.mark("agent-tools", events.filter((x) => x.type === "tool_call").map((x) => (x as { name: string }).name).join(","));
+      } else if (e.type === "tool_result") {
+        const out = doc.createElement("div");
+        out.className = e.ok ? "out" : "out bad";
+        out.textContent = `${e.ok ? "→" : "✗"} ${summariseResult(e.name, e.result)}`;
+        rows.get(e.id)?.append(out);
+      }
+    };
+    const run = {};
+    this.agentRun = run;
+    try {
+      const { answer } = await runAgent({
+        step: (turns) =>
+          this.agentRun !== run
+            ? Promise.reject({ code: "cancelled" }) // the card moved on: stop the loop
+            : this.agentStep(request, turns, (t) => {
+            if (this.agentRun !== run) return;
+            liveText += t;
+            if (!live) live = item("think");
+            live.textContent = liveText;
+            this.mark("result-status", "streaming");
+          }),
+        runTool: (name, input) => this.runAgentTool(name, input, request, webOn),
+        onEvent: (e) => this.agentRun === run && onEvent(e),
+      });
+      if (this.agentRun !== run || this.result !== r) return;
+      // The last step's words are the answer: move them out of the chain.
+      (live as HTMLElement | null)?.remove();
+      chain.hidden = !chain.children.length;
+      this.setOrb(r, "done");
+      answerBox.replaceChildren(renderText(doc, answer));
+      const tools = events.filter((e): e is Extract<AgentEvent, { type: "tool_call" }> => e.type === "tool_call");
+      this.mark("agent-steps", String(events.filter((e) => e.type === "step").length));
+      const sources = events.flatMap((e) => {
+        if (e.type !== "tool_result" || e.name !== "search_web" || !e.ok) return [];
+        try {
+          return ((JSON.parse(e.result) as { sources?: WebSource[] }).sources ?? []) as WebSource[];
+        } catch {
+          return [];
+        }
+      });
+      track("result_shown", { actionId: "ask", model: "agent", firstWordMs: performance.now() - started, totalMs: performance.now() - started });
+      this.lastResult = { actionId: "ask", at: Date.now() };
+      this.lastAnswer = answer;
+      this.textButtons("ask", sel, r, answer);
+      if (sources.length) this.showSources(r, sources.slice(0, 5));
+      if (tools.length) {
+        // The whole run as Markdown: the question, every step, tool call and result, the answer.
+        const log = button(doc, "Copy log");
+        log.addEventListener("click", () => {
+          const md = agentLog(request.question ?? "", events, { page: request.page.url, selection: request.selection.text.slice(0, 600) });
+          this.copyAndOffer(r, md);
+          this.mark("agent-log", md);
+        });
+        r.buttons.append(log);
+      }
+      this.addFeedback(r, "ask", sel, answer);
+      if (request.question) this.offerSaveAsSkill(r, sel, request.question);
+      this.finish(r, answer);
+    } catch (e) {
+      if (this.agentRun !== run || this.result !== r) return;
+      const err = e as { code?: string; message?: string };
+      if (err.code === "limit") track("upgrade_shown", { plan: "free" });
+      this.fail(r, err.message ?? "Couldn't work that out right now.", () => void this.runAi("ask", sel, { question: request.question, previousAnswer: request.previousAnswer }), err.code ?? "failed", "ask");
+    }
+  }
+
+  /** One agent step through the background: the question and all turns so far in, the next reply out. */
+  private agentStep(request: AiRunRequest, turns: AgentTurn[], onText: (t: string) => void): Promise<StepReply> {
+    return new Promise((resolve, reject) => {
+      const port = chrome.runtime.connect({ name: "circle-ai" });
+      this.port = port;
+      let settled = false;
+      port.onMessage.addListener((e: { event: string; data: any }) => {
+        if (this.port !== port) return;
+        if (e.event === "delta") onText(String(e.data.text ?? ""));
+        else if (e.event === "step" || e.event === "error") {
+          settled = true;
+          this.port = null;
+          port.disconnect();
+          if (e.event === "step") resolve({ content: e.data.content, stop: e.data.stop });
+          else reject(e.data);
+        }
+      });
+      port.onDisconnect.addListener(() => {
+        if (settled) return;
+        if (this.port === port) this.port = null;
+        reject({ code: "network", message: "Can't reach Circle right now. Try again in a moment." });
+      });
+      port.postMessage({ type: "agent", body: { request, turns } });
+    });
+  }
+
+  /** Runs one tool. The page's tools run here; the ones that need the internet, in the background. */
+  private async runAgentTool(name: string, input: Record<string, unknown>, request: AiRunRequest, webOn: boolean): Promise<unknown> {
+    const today = (request.now?.iso ?? localNow().iso).slice(0, 10);
+    if (name === "calculate") return calculate(String(input.expression ?? ""));
+    if (name === "days_between") return daysBetween(input, today);
+    if (name === "find_on_page") return findOnPage(input, this.opts.doc.body?.innerText ?? "");
+    if (name === "search_web" && !webOn) throw new ToolError("The user turned web search off in Settings. Answer from the page and the other tools, and say that a web search could help.");
+    if (name === "convert_currency" || name === "search_web") {
+      const res = (await chrome.runtime.sendMessage({ type: "circle/agent/tool", name, input, now: request.now })) as { ok: boolean; result?: unknown; error?: string } | undefined;
+      if (!res?.ok) throw new ToolError(res?.error ?? "That tool isn't available right now. Answer without it.");
+      return res.result;
+    }
+    throw new ToolError(`There is no tool called "${name}". Use one of: calculate, days_between, convert_currency, find_on_page, search_web.`);
   }
 
   private textButtons(action: AiActionId, sel: CircleSelection, r: ResultCardParts, text: string, memory: { signoff?: string } = {}, skill?: RunningSkill) {
@@ -1006,4 +1162,19 @@ export class ActionSession {
     if (value === null) this.ui.host.removeAttribute(attr);
     else this.ui.host.setAttribute(attr, value);
   }
+}
+
+/** A tool result in a few words, for the chain on screen (the model gets the whole result). */
+function summariseResult(name: string, raw: string): string {
+  try {
+    const r = JSON.parse(raw) as Record<string, any>;
+    if (name === "calculate") return `${r.result}`;
+    if (name === "days_between") return `${r.days} days (${r.from_weekday} ${r.from} to ${r.to_weekday} ${r.to})`;
+    if (name === "convert_currency") return `${r.amount} ${r.from} = ${r.result} ${r.to} (rate ${r.rate}${r.date ? `, ${r.date}` : ""})`;
+    if (name === "find_on_page") return `${r.matches.length} ${r.matches.length === 1 ? "match" : "matches"}: ${String(r.matches[0]).slice(0, 120)}`;
+    if (name === "search_web") return `${String(r.answer).slice(0, 140)}${r.sources?.length ? ` (${r.sources.length} sources)` : ""}`;
+  } catch {
+    /* an error message, as text */
+  }
+  return raw.length > 160 ? `${raw.slice(0, 160)}…` : raw;
 }

@@ -80,6 +80,13 @@ kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11
 .linkb { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: ${palette.deep}; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .linkb:disabled { color: #6B7590; text-decoration: none; cursor: default; }
 .saveskill { align-self: flex-start; margin-top: 2px; }
+.chain { list-style: none; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid #E8EBF3; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; line-height: 1.45; color: #4A5470; }
+.chain .think { font-style: italic; }
+.chain .tool { background: #F4F6FB; border-radius: 8px; padding: 6px 8px; }
+.chain .tool code { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: ${palette.deep}; }
+.chain .args { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; word-break: break-word; }
+.chain .out { margin-top: 3px; color: #1F2A44; }
+.chain .out.bad { color: #B3261E; }
 .sources { display: flex; flex-direction: column; gap: 4px; }
 .sources ol { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; }
 .sources a { color: ${palette.deep}; text-decoration: none; }

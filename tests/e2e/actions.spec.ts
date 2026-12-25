@@ -120,3 +120,37 @@ test("with web search off in Settings, follow-ups answer from the page only", as
   await expect(host(page)).toHaveAttribute("data-result-status", "done", { timeout: 15_000 });
   await expect(host(page)).not.toHaveAttribute("data-sources", /.+/);
 });
+
+test("a typed question runs the agent: each tool call and its result show, then the answer, and the log copies", async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto(pageUrl("sciencenotes.org", "/article.html"));
+  await select(page, "#p1");
+  await page.keyboard.type("Calculate the sum of the exponential values of the first 6 Fibonacci numbers");
+  await page.keyboard.press("Enter");
+  await expect(host(page)).toHaveAttribute("data-result-status", "done", { timeout: 15_000 });
+  await expect(host(page)).toHaveAttribute("data-agent-tools", "calculate");
+  await expect(host(page)).toHaveAttribute("data-agent-steps", "2");
+  const chain = host(page).getByRole("list", { name: "How Circle worked it out" });
+  await expect(chain.locator(".think")).toHaveText("I'll work out the exact sum with the calculator.");
+  await expect(chain.locator(".tool code")).toHaveText("calculate");
+  await expect(chain.locator(".tool .out")).toHaveText("→ 3162.28230282334");
+  await expect(host(page)).toHaveAttribute("data-result-text", /3162\.28230282334/);
+
+  await host(page).getByRole("button", { name: "Copy log" }).click();
+  const log = await host(page).getAttribute("data-agent-log");
+  expect(log).toContain("### Question");
+  expect(log).toContain('Tool call: `calculate({"expression":"sum(exp(fib(1))');
+  expect(log).toContain("Tool result: `{\"expression\"");
+  expect(log).toContain("### Answer (after 2 steps)");
+});
+
+test("the agent finds things elsewhere on the page, and a tool error shows in the chain", async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto(pageUrl("sciencenotes.org", "/article.html"));
+  await select(page, "#p1");
+  await page.keyboard.type("Where does the page mention zzzqqq?");
+  await page.keyboard.press("Enter");
+  await expect(host(page)).toHaveAttribute("data-result-status", "done", { timeout: 15_000 });
+  await expect(host(page)).toHaveAttribute("data-agent-tools", "find_on_page");
+  await expect(host(page).locator(".chain .out.bad")).toContainText('Nothing on this page matches "zzzqqq"');
+});

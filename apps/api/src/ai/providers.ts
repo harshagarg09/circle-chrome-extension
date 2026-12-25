@@ -1,3 +1,4 @@
+import type { AgentBlock, AgentTurn, StepReply, ToolSpec } from "@circle/shared/agent";
 import type { AiRunRequest, WebSource } from "@circle/shared/ai";
 import { readSse } from "@circle/shared/sse";
 
@@ -34,6 +35,22 @@ export interface Provider {
   /** Model ids to use instead of the defaults (a gateway may name Claude models differently). */
   readonly models?: { fast: string; strong: string };
   stream(call: ModelCall, onText: (text: string) => void, onTool?: (e: ToolEvent) => void): Promise<Usage>;
+  /** One agent step: the whole conversation in, the model's next reply out (text streamed as it comes). */
+  agentStep?(call: AgentCall, onText: (text: string) => void): Promise<StepReply & { usage: Usage }>;
+}
+
+export interface AgentCall {
+  model: string;
+  system: string;
+  /** The first question, as Circle writes it from the selection and page. */
+  user: string;
+  /** Everything since: the model's replies and the tool results. */
+  turns: AgentTurn[];
+  tools: ToolSpec[];
+  maxTokens: number;
+  signal?: AbortSignal;
+  /** The original request; the stand-in model reads the question from it. */
+  request: AiRunRequest;
 }
 
 export class ProviderError extends Error {
@@ -148,6 +165,74 @@ export class AnthropicProvider implements Provider {
       }
     }
     return usage;
+  }
+
+  async agentStep(call: AgentCall, onText: (text: string) => void): Promise<StepReply & { usage: Usage }> {
+    const gateway = this.baseUrl !== ANTHROPIC_URL;
+    const res = await this.fetchFn(`${this.baseUrl}/v1/messages`, {
+      method: "POST",
+      signal: call.signal,
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": this.apiKey,
+        "anthropic-version": "2023-06-01",
+        ...(gateway ? { authorization: `Bearer ${this.apiKey}`, "x-opencode-session": crypto.randomUUID() } : {}),
+      },
+      body: JSON.stringify({
+        model: call.model,
+        ...thinkingFor(call.model, call.maxTokens),
+        stream: true,
+        system: [{ type: "text", text: call.system, cache_control: { type: "ephemeral" } }],
+        tools: call.tools,
+        messages: [{ role: "user", content: call.user }, ...call.turns],
+      }),
+    });
+    if (!res.ok || !res.body) {
+      const code = res.status === 429 ? "rate_limited" : res.status === 529 ? "overloaded" : res.status === 400 ? "bad_request" : "unavailable";
+      throw new ProviderError(code, `Model request failed (${res.status}).`);
+    }
+    // Rebuild the reply block by block, exactly, because the next step sends it back.
+    const blocks: (AgentBlock & { _json?: string })[] = [];
+    const usage: Usage = { inputTokens: 0, outputTokens: 0 };
+    let stop = "end_turn";
+    for await (const evt of readSse(res.body)) {
+      const data = safeJson(evt.data) as Record<string, any> | null;
+      if (!data) continue;
+      if (data.type === "message_start") {
+        const u = data.message?.usage ?? {};
+        usage.inputTokens = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+        usage.cacheReadTokens = u.cache_read_input_tokens ?? 0;
+        usage.cacheWriteTokens = u.cache_creation_input_tokens ?? 0;
+      } else if (data.type === "content_block_start") {
+        const b = data.content_block ?? {};
+        if (b.type === "text") blocks[data.index] = { type: "text", text: String(b.text ?? "") };
+        else if (b.type === "tool_use") blocks[data.index] = { type: "tool_use", id: String(b.id), name: String(b.name), input: {}, _json: "" };
+        else if (b.type === "thinking") blocks[data.index] = { type: "thinking", thinking: String(b.thinking ?? ""), signature: String(b.signature ?? "") };
+        else if (b.type === "redacted_thinking") blocks[data.index] = { type: "redacted_thinking", data: String(b.data ?? "") };
+      } else if (data.type === "content_block_delta") {
+        const b = blocks[data.index];
+        const d = data.delta ?? {};
+        if (b?.type === "text" && d.type === "text_delta") {
+          b.text += String(d.text ?? "");
+          onText(String(d.text ?? ""));
+        } else if (b?.type === "tool_use" && d.type === "input_json_delta") b._json += String(d.partial_json ?? "");
+        else if (b?.type === "thinking" && d.type === "thinking_delta") b.thinking += String(d.thinking ?? "");
+        else if (b?.type === "thinking" && d.type === "signature_delta") b.signature += String(d.signature ?? "");
+      } else if (data.type === "content_block_stop") {
+        const b = blocks[data.index];
+        if (b?.type === "tool_use") {
+          const parsed = b._json ? safeJson(b._json) : {};
+          b.input = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+          delete b._json;
+        }
+      } else if (data.type === "message_delta") {
+        usage.outputTokens = data.usage?.output_tokens ?? usage.outputTokens;
+        if (typeof data.delta?.stop_reason === "string") stop = usage.stopReason = data.delta.stop_reason;
+      } else if (data.type === "error") {
+        throw new ProviderError("unavailable", data.error?.message ?? "Model error.");
+      }
+    }
+    return { content: blocks.filter(Boolean), stop, usage };
   }
 }
 

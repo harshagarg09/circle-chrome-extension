@@ -1,4 +1,4 @@
-import { captureSelection, listenForAi } from "../src/background/ai";
+import { captureSelection, listenForAi, runNetworkTool } from "../src/background/ai";
 import { listenForLibrary } from "../src/background/library";
 import { listenForSkills } from "../src/background/skills";
 import { track } from "../src/background/telemetry";
@@ -64,6 +64,10 @@ export default defineBackground(() => {
         (image: string | undefined) => sendResponse({ image }),
         () => sendResponse({}),
       );
+      return true;
+    }
+    if (msg?.type === "circle/agent/tool") {
+      void runNetworkTool(String(msg.name), msg.input ?? {}, msg.now).then(sendResponse);
       return true;
     }
     if (msg?.type !== "circle/inject" || sender.tab?.id === undefined) return;

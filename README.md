@@ -4,6 +4,25 @@ Circle anything on a web page and get it done. Hold Alt, point, box or loop arou
 
 This monorepo holds everything: the Chrome extension, the API (a Cloudflare Worker), the circleme.ai website and the tests.
 
+## The agent: questions that need tools
+
+When you type a question about what you circled, Circle runs an agent instead of answering in one go. It can call tools in a loop, and the card shows every step: what the model is checking, each tool call with its input, each result (or error), then the answer. **Copy log** copies the whole run as Markdown.
+
+| Tool | What it does | Runs in |
+|---|---|---|
+| `calculate` | Exact math with a small parser (no `eval`): `+ - * / % ^`, `exp`, `ln`, `sqrt`, `round`, `sum`, `fib(n)`… | the page |
+| `days_between` | Days between two dates, with weekdays (deadlines, expiry dates) | the page |
+| `convert_currency` | Money at the official reference rate, today or on a date, from frankfurter.dev | the background |
+| `find_on_page` | Searches the whole page, not only the selection | the page |
+| `search_web` | A short answer from the web with sources; refuses searches with personal details | Circle's server |
+
+How it works (kept small on purpose):
+
+- **The loop** is `runAgent` in `packages/shared/src/agent.ts`. Each step sends the whole conversation so far (the question, every model reply, every tool call and result) and gets the next reply, up to 6 steps.
+- **One step** is `POST /ai/agent` (`apps/api/src/ai/agent.ts`): the server writes the prompt and the tool schemas, calls Claude Haiku 5.5 with them, and streams the reply back. The extension can only send back the model's own replies and tool results, nothing else. A question counts as one answer, however many steps it takes.
+- **Tools** live in `packages/shared/src/agent.ts`, each with a name, a JSON schema and errors that tell the model how to fix its call (`Unknown function "sin". Use one of: exp, ln…`, `remove "014671425" and search for the general question`).
+- **Logs:** `ANTHROPIC_API_KEY=… pnpm agent:demo` runs five real-life examples through the same prompt, tools and loop, and writes each run to `agent-logs/`, with an index of the tools each example used.
+
 ## Comparing models (benchmark)
 
 ```bash

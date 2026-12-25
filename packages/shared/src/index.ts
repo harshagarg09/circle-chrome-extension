@@ -6,3 +6,4 @@ export * from "./ai";
 export * from "./sync";
 export * from "./cite";
 export * from "./skills";
+export * from "./agent";

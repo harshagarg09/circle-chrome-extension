@@ -3,7 +3,10 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { API_VERSION, waitlistRequest, type ErrorResponse, type HealthResponse } from "@circle/shared";
 import { plans } from "@circle/shared/actions";
-import { aiRunRequest, type AiStreamEvent } from "@circle/shared/ai";
+import { aiRunRequest, type AiRunRequest, type AiStreamEvent } from "@circle/shared/ai";
+import { ToolError, type AgentTurn } from "@circle/shared/agent";
+import { z } from "zod";
+import { agentRequest, runAgentStep, searchWeb } from "./ai/agent";
 import {
   calendarProviders,
   connectRequest,
@@ -492,6 +495,76 @@ export function createApp(deps: Deps) {
 
   // ---------- AI ----------
 
+  /** Counts one answer against today's allowance; returns why not, if it's used up. */
+  async function useAnswer(user: Awaited<ReturnType<typeof currentUser>>, installId: string, day: string): Promise<string | null> {
+    if (user) {
+      const limit = plans[user.plan].circlesPerDay;
+      const used = await store.addUsage(user.id, day, { circles: 1 });
+      if (used > limit) {
+        await store.addUsage(user.id, day, { circles: -1 }); // a refused call doesn't count
+        return user.plan === "free"
+          ? `You've used today's ${limit} answers on Free. They refill tomorrow, or go Pro for more.`
+          : "You've reached today's fair-use limit. It refills tomorrow.";
+      }
+    } else if (deps.allowAiCall && !deps.allowAiCall(installId)) {
+      return `You've used today's ${plans.free.circlesPerDay} answers. Sign in, or come back tomorrow.`;
+    }
+    return null;
+  }
+
+  const sseHeaders = { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" };
+
+  /**
+   * The agent, one step at a time: the extension sends the question and every step so far
+   * (model replies and tool results), and gets the next reply streamed back. A question
+   * counts as one answer, on its first step, however many tools it uses.
+   */
+  app.post("/ai/agent", async (c) => {
+    const user = await currentUser(c);
+    const installId = c.req.header("X-Circle-Install") ?? "";
+    if (!user && !/^[0-9a-f-]{36}$/i.test(installId)) return c.json(fail("unauthorized", "Missing install id."), 401);
+    const body = await readJson(c);
+    if (!body.ok) return c.json(fail("bad_json", "The request body must be JSON."), 400);
+    const parsed = agentRequest.safeParse(body.value);
+    if (!parsed.success || !parsed.data.request.question) return c.json(fail("invalid", "That request wasn't valid."), 400);
+    const day = localDay(parsed.data.request.now?.timeZone);
+    if (parsed.data.turns.length === 0) {
+      const refused = await useAnswer(user, installId, day);
+      if (refused) return c.json(fail("limit", refused), 429);
+    }
+    const encoder = new TextEncoder();
+    const abort = new AbortController();
+    c.req.raw.signal?.addEventListener("abort", () => abort.abort());
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const usage = await runAgentStep(parsed.data as { request: AiRunRequest; turns: AgentTurn[] }, deps.ai, (e) => controller.enqueue(encoder.encode(sse(e as AiStreamEvent))), abort.signal);
+        if (usage && user) void store.addUsage(user.id, day, { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens }).catch(() => undefined);
+        controller.close();
+      },
+      cancel() {
+        abort.abort();
+      },
+    });
+    return new Response(stream, { headers: sseHeaders });
+  });
+
+  /** The agent's search_web tool. Refuses searches with personal details, and says what to drop. */
+  app.post("/ai/search", async (c) => {
+    const user = await currentUser(c);
+    const installId = c.req.header("X-Circle-Install") ?? "";
+    if (!user && !/^[0-9a-f-]{36}$/i.test(installId)) return c.json(fail("unauthorized", "Missing install id."), 401);
+    const body = await readJson(c);
+    if (!body.ok) return c.json(fail("bad_json", "The request body must be JSON."), 400);
+    const parsed = z.object({ query: z.unknown(), now: aiRunRequest.shape.now }).safeParse(body.value);
+    if (!parsed.success) return c.json(fail("invalid", "That request wasn't valid."), 400);
+    try {
+      return c.json({ ok: true, ...(await searchWeb(parsed.data.query, parsed.data.now, deps.ai)) });
+    } catch (e) {
+      if (e instanceof ToolError) return c.json(fail("tool", e.message), 422);
+      throw e;
+    }
+  });
+
   app.post("/ai/run", async (c) => {
     const user = await currentUser(c);
     const installId = c.req.header("X-Circle-Install") ?? "";
@@ -511,20 +584,8 @@ export function createApp(deps: Deps) {
     }
 
     const day = localDay(parsed.data.now?.timeZone);
-    if (user) {
-      const limit = plans[user.plan].circlesPerDay;
-      const used = await store.addUsage(user.id, day, { circles: 1 });
-      if (used > limit) {
-        await store.addUsage(user.id, day, { circles: -1 }); // a refused call doesn't count
-        const message =
-          user.plan === "free"
-            ? `You've used today's ${limit} answers on Free. They refill tomorrow, or go Pro for more.`
-            : "You've reached today's fair-use limit. It refills tomorrow.";
-        return c.json(fail("limit", message), 429);
-      }
-    } else if (deps.allowAiCall && !deps.allowAiCall(installId)) {
-      return c.json(fail("limit", `You've used today's ${plans.free.circlesPerDay} answers. Sign in, or come back tomorrow.`), 429);
-    }
+    const refused = await useAnswer(user, installId, day);
+    if (refused) return c.json(fail("limit", refused), 429);
 
     const encoder = new TextEncoder();
     const abort = new AbortController();
@@ -543,13 +604,7 @@ export function createApp(deps: Deps) {
         abort.abort();
       },
     });
-    return new Response(stream, {
-      headers: {
-        "Content-Type": "text/event-stream; charset=utf-8",
-        "Cache-Control": "no-store",
-        "X-Accel-Buffering": "no",
-      },
-    });
+    return new Response(stream, { headers: sseHeaders });
   });
 
   app.notFound((c) => c.json(fail("not_found", "No such endpoint."), 404));

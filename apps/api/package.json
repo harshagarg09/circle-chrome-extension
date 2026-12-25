@@ -12,7 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "eval": "vitest run -c evals/vitest.config.ts",
-    "bench": "vitest run -c evals/bench.config.ts"
+    "bench": "vitest run -c evals/bench.config.ts",
+    "agent:demo": "vitest run -c evals/agent-demo.config.ts"
   },
   "dependencies": {
     "@circle/shared": "workspace:*",

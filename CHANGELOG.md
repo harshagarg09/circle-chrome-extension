@@ -28,6 +28,7 @@ The first version meant for the closed beta.
   - "Save as skill" after asking a question; write, edit, share by link and submit to the gallery in Settings → Skills.
   - Safe by design: a skill is only words, can't contain links, runs through the same checks as built-in actions, and is loaded by id on the server. Gallery listing needs review; reports take a skill out of the gallery; an off switch stops it everywhere.
   - 24 starter skills checked by Circle.
+- **The agent:** typed questions can use tools in a loop (calculate, days_between, convert_currency, find_on_page, search_web), and the card shows each step, tool call and result before the answer. Copy log copies the run.
 - **Web search for questions:** a question or follow-up the page can't answer searches the web (up to 3 searches), with the sources linked under the answer. Search words never include personal details. On by default; a switch in Settings turns it off.
 - **Add to calendar** opens the event, filled in, in Google Calendar (or Outlook on Outlook), one click to save, without connecting a calendar.
 - **After an update**, tabs that were already open get the new version; a copy that can't be replaced says to reload the page instead of half-working.

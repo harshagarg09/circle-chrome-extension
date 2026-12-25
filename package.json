@@ -19,7 +19,8 @@
     "eval": "pnpm --filter @circle/api eval",
     "budgets": "node scripts/budgets.mjs",
     "preflight": "node scripts/preflight.mjs",
-    "bench": "pnpm --filter @circle/api bench"
+    "bench": "pnpm --filter @circle/api bench",
+    "agent:demo": "pnpm --filter @circle/api agent:demo"
   },
   "pnpm": {
     "overrides": {

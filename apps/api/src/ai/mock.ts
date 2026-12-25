@@ -1,5 +1,6 @@
 import type { AiRunRequest } from "@circle/shared/ai";
-import type { ModelCall, Provider, ToolEvent, Usage } from "./providers";
+import type { AgentBlock, StepReply } from "@circle/shared/agent";
+import type { AgentCall, ModelCall, Provider, ToolEvent, Usage } from "./providers";
 
 /**
  * A stand-in model for local development and tests: no key, no network, no cost.
@@ -13,7 +14,7 @@ export class MockProvider implements Provider {
     let answer = mockAnswer(call.request);
     // With search allowed, a follow-up (or a question that says "latest" or "search") searches once.
     const q = call.request.question ?? "";
-    if (call.webSearch && (call.request.previousAnswer || /\b(search|latest|current|today|price|flights?)\b/i.test(q))) {
+    if (call.webSearch && (call.request.previousAnswer || call.request.selection.label === "Search" || /\b(search|latest|current|today|price|flights?)\b/i.test(q))) {
       onText("Let me look that up. ");
       onTool?.({ type: "searching" });
       if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
@@ -27,6 +28,81 @@ export class MockProvider implements Provider {
     }
     return { inputTokens: Math.ceil(call.user.length / 4), outputTokens: Math.ceil(answer.length / 4) };
   }
+
+  /**
+   * The agent, without a model: picks one tool from words in the question, then answers from
+   * the result. Enough to run the whole loop, the chain on screen and the logs without a key.
+   */
+  async agentStep(call: AgentCall, onText: (text: string) => void): Promise<StepReply & { usage: Usage }> {
+    const usage = { inputTokens: Math.ceil((call.user.length + JSON.stringify(call.turns).length) / 4), outputTokens: 30 };
+    const say = async (text: string) => {
+      for (const piece of text.match(/\S+\s*/g) ?? [text]) {
+        onText(piece);
+        if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
+      }
+    };
+    const last = call.turns.at(-1);
+    if (last?.role === "user") {
+      const r = last.content[0]!;
+      const text = r.is_error ? `I couldn't check that: ${r.content}` : `Here's what I found: ${mockSummary(r.content)}`;
+      await say(text);
+      return { content: [{ type: "text", text }], stop: "end_turn", usage };
+    }
+    const q = call.request.question ?? "";
+    const sel = call.request.selection.text;
+    const plan = mockPlan(q, sel, (call.request.now?.iso ?? new Date().toISOString()).slice(0, 10));
+    if (!plan) {
+      const text = mockAnswer({ ...call.request, action: "ask" });
+      await say(text);
+      return { content: [{ type: "text", text }], stop: "end_turn", usage };
+    }
+    await say(plan.say);
+    const content: AgentBlock[] = [
+      { type: "text", text: plan.say },
+      { type: "tool_use", id: `toolu_mock_${call.turns.length + 1}`, name: plan.tool, input: plan.input },
+    ];
+    return { content, stop: "tool_use", usage };
+  }
+}
+
+function mockPlan(q: string, sel: string, today: string): { tool: string; input: Record<string, unknown>; say: string } | null {
+  const num = (q.match(/\d[\d,]*(\.\d+)?/) ?? sel.match(/\d[\d,]*(\.\d+)?/))?.[0]?.replace(/,/g, "");
+  if (/fibonacci/i.test(q))
+    return { tool: "calculate", input: { expression: "sum(exp(fib(1)), exp(fib(2)), exp(fib(3)), exp(fib(4)), exp(fib(5)), exp(fib(6)))" }, say: "I'll work out the exact sum with the calculator." };
+  if (/\b(convert|usd|inr|eur|gbp|dollars?|rupees?|euros?)\b/i.test(q)) {
+    const to = /\b(usd|dollars?)\b/i.test(q) ? "USD" : /\b(eur|euros?)\b/i.test(q) ? "EUR" : "INR";
+    return { tool: "convert_currency", input: { amount: Number(num ?? 1), from: to === "INR" ? "USD" : "INR", to }, say: "I'll look up today's exchange rate." };
+  }
+  if (/\b(days?|weeks?|until|since|how long)\b/i.test(q)) {
+    const d = (sel + " " + q).match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? "2027-03-31";
+    return { tool: "days_between", input: { from: today, to: d }, say: "I'll count the days." };
+  }
+  if (/\b(sum|total|calculate|add up|average)\b|\d\s*[-+*/^×]\s*\d/i.test(q)) {
+    const nums = (sel.match(/\d[\d,]*(\.\d+)?/g) ?? []).slice(0, 6).map((n) => n.replace(/,/g, ""));
+    const expr = q.match(/[\d.\s+*/^()×-]{3,}/)?.[0]?.trim() || (nums.length ? `sum(${nums.join(", ")})` : "1 + 1");
+    return { tool: "calculate", input: { expression: expr }, say: "I'll calculate that exactly." };
+  }
+  if (/\b(find|where|on this page|mention)\b/i.test(q)) {
+    const word = q.replace(/[?.!]/g, "").split(/\s+/).filter((w) => w.length > 4).at(-1) ?? "the";
+    return { tool: "find_on_page", input: { query: word }, say: `I'll look for "${word}" on the page.` };
+  }
+  if (/\b(latest|current|still|available|news|today|price|this week)\b/i.test(q))
+    return { tool: "search_web", input: { query: q.replace(/[?]/g, "").slice(0, 80) }, say: "I'll check the web for this." };
+  return null;
+}
+
+function mockSummary(json: string): string {
+  try {
+    const r = JSON.parse(json) as Record<string, unknown>;
+    if ("result" in r && "expression" in r) return `${r.expression} = ${r.result}.`;
+    if ("rate" in r) return `${r.amount} ${r.from} is ${r.result} ${r.to} (rate ${r.rate}${r.date ? ` on ${r.date}` : ""}).`;
+    if ("days" in r) return `${r.days} days from ${r.from} to ${r.to}.`;
+    if ("matches" in r) return `the page says: ${(r.matches as string[])[0]}`;
+    if ("answer" in r) return String(r.answer);
+  } catch {
+    /* plain text */
+  }
+  return json.slice(0, 200);
 }
 
 const sentences = (t: string) => t.match(/[^.!?\n]+[.!?]?/g)?.map((s) => s.trim()).filter((s) => s.length > 3) ?? [];

@@ -1,3 +1,4 @@
+import { convertCurrency, ToolError } from "@circle/shared/agent";
 import type { AiRunRequest, AiStreamEvent } from "@circle/shared/ai";
 import { readSse } from "@circle/shared/sse";
 import { API_URL } from "../config";
@@ -29,17 +30,19 @@ export function listenForAi() {
         abort.abort(); // the tab went away
       }
     };
-    port.onMessage.addListener(async (msg: { type: string; request: AiRunRequest }) => {
-      if (msg?.type !== "run") return;
+    port.onMessage.addListener(async (msg: { type: string; request?: AiRunRequest; body?: unknown }) => {
+      // "run": one action. "agent": one step of the agent, with the conversation so far.
+      if (msg?.type !== "run" && msg?.type !== "agent") return;
+      const path = msg.type === "agent" ? "/ai/agent" : "/ai/run";
       try {
         const init: RequestInit = {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Circle-Install": await installId() },
-          body: JSON.stringify(msg.request),
+          body: JSON.stringify(msg.type === "agent" ? msg.body : msg.request),
           signal: abort.signal,
         };
         // Signed in: the account's plan and allowance apply. Otherwise this install's.
-        const res = (await authedFetch("/ai/run", init)) ?? (await fetch(`${API_URL}/ai/run`, init));
+        const res = (await authedFetch(path, init)) ?? (await fetch(`${API_URL}${path}`, init));
         if (!res.ok || !res.body) {
           const body = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
           send({ event: "error", data: body?.error ?? offline });
@@ -53,6 +56,32 @@ export function listenForAi() {
       }
     });
   });
+}
+
+/**
+ * The agent's tools that need the network run here, not in the page: convert_currency asks
+ * frankfurter.dev for the rate; search_web asks Circle's server. Each answers
+ * { ok, result } or { ok: false, error } with a message the model can act on.
+ */
+export async function runNetworkTool(name: string, input: Record<string, unknown>, now?: AiRunRequest["now"]): Promise<{ ok: true; result: unknown } | { ok: false; error: string }> {
+  try {
+    if (name === "convert_currency") return { ok: true, result: await convertCurrency(input, fetch) };
+    if (name === "search_web") {
+      const init: RequestInit = {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Circle-Install": await installId() },
+        body: JSON.stringify({ query: input.query, now }),
+      };
+      const res = (await authedFetch("/ai/search", init)) ?? (await fetch(`${API_URL}/ai/search`, init));
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: { message: string } } | null;
+      if (!body?.ok) return { ok: false, error: body?.error?.message ?? "The web search failed. Try once more, or answer without it." };
+      const { ok: _ok, ...result } = body as Record<string, unknown>;
+      return { ok: true, result };
+    }
+    return { ok: false, error: `There is no tool called "${name}".` };
+  } catch (e) {
+    return { ok: false, error: e instanceof ToolError ? e.message : "Couldn't reach the internet for that tool. Try once more, or answer without it." };
+  }
 }
 
 /** Screenshot of just the selection, for charts and images. Max 1024 px wide, JPEG. */

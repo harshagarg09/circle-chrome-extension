@@ -16,7 +16,8 @@
     "./sync": "./src/sync.ts",
     "./cite": "./src/cite.ts",
     "./skills": "./src/skills.ts",
-    "./skill-match": "./src/skill-match.ts"
+    "./skill-match": "./src/skill-match.ts",
+    "./agent": "./src/agent.ts"
   },
   "scripts": {
     "build": "tsc --noEmit -p .",
